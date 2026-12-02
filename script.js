@@ -86,7 +86,8 @@
               player &&
               typeof player.id === "string" &&
               typeof player.name === "string" &&
-              player.name.trim().length > 0
+              player.name.trim().length > 0 &&
+              player.id !== "player-1"
             ).map((player) => ({
               id: player.id,
               name: player.name.trim().slice(0, 20),
@@ -98,22 +99,23 @@
               if (duplicate) duplicate.best = Math.max(duplicate.best, player.best);
               else uniquePlayers.push(player);
             });
-            if (uniquePlayers.length !== validPlayers.length) savePlayers(uniquePlayers);
+            if (uniquePlayers.length !== storedPlayers.length) {
+              savePlayers(uniquePlayers);
+              try {
+                if (localStorage.getItem("neon-snake-current-player") === "player-1") {
+                  localStorage.removeItem("neon-snake-current-player");
+                }
+              } catch {
+                // Continue with the remaining saved nicknames if storage is unavailable.
+              }
+            }
             return uniquePlayers;
           }
         } catch {
-          // Invalid or unavailable storage falls back to a fresh local profile.
+          // Invalid storage starts with an empty nickname list.
         }
 
-        let legacyBest = 0;
-        try {
-          legacyBest = Number(localStorage.getItem("neon-snake-best")) || 0;
-        } catch {
-          // The profile can still be used for this visit without browser storage.
-        }
-        const firstPlayer = [{ id: "player-1", name: "Player 1", best: legacyBest }];
-        savePlayers(firstPlayer);
-        return firstPlayer;
+        return [];
       }
 
       function savePlayers(profiles = players) {
