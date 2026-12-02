@@ -12,10 +12,11 @@ Open `index.html` in a browser. No server, build step, or dependencies are requi
 
 ## Nicknames and scores
 
-Nicknames and personal-best scores are saved in the current browser using local storage. There is no database or online account system, so nicknames are not reserved across different devices or browsers.
+Nicknames and personal-best scores are saved in the current browser using local storage. You can delete a saved nick to remove its score from this browser. There is no database or online account system, so nicknames are not reserved across different devices or browsers.
 
 ## Controls
 
 - Arrow keys or WASD to move
 - Space to pause
 - Touch direction buttons on small screens
+- Use the theme button to switch between light and dark; the choice is saved in this browser.

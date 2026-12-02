@@ -12,16 +12,25 @@
       const pauseButton = document.querySelector("#pause-button");
       const userButton = document.querySelector("#user-button");
       const userDialog = document.querySelector("#user-dialog");
+      const deleteDialog = document.querySelector("#delete-dialog");
+      const deleteTarget = document.querySelector("#delete-target");
+      const deleteError = document.querySelector("#delete-error");
       const loginDialog = document.querySelector("#login-dialog");
       const loginForm = document.querySelector("#login-form");
       const loginNickInput = document.querySelector("#login-nick");
       const loginFeedback = document.querySelector("#login-feedback");
+      const loadingScreen = document.querySelector("#loading-screen");
+      const homeScreen = document.querySelector("#home-screen");
+      const appContent = document.querySelector("#app-content");
+      const playButton = document.querySelector("#play-button");
       const profileList = document.querySelector("#profile-list");
       const profileForm = document.querySelector("#profile-form");
       const profileNameInput = document.querySelector("#profile-name");
       const profileError = document.querySelector("#profile-error");
+      const themeButtons = [...document.querySelectorAll(".theme-button")];
       const players = loadPlayers();
       let currentPlayer = null;
+      let pendingDeletionId = null;
       const cols = 30;
       const rows = 20;
       const cell = 20;
@@ -37,6 +46,37 @@
       let accumulator = 0;
 
       bestElement.textContent = String(best);
+      applyTheme(readTheme(), false);
+
+      function readTheme() {
+        try {
+          const savedTheme = localStorage.getItem("neon-snake-theme");
+          if (savedTheme === "light" || savedTheme === "dark") return savedTheme;
+        } catch {
+          // Fall back to the device preference when browser storage is unavailable.
+        }
+        return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      }
+
+      function applyTheme(theme, persist = true) {
+        document.documentElement.dataset.theme = theme;
+        const nextThemeLabel = theme === "dark" ? "Tema claro" : "Tema oscuro";
+        const nextThemeAction = theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro";
+        themeButtons.forEach((button) => {
+          button.setAttribute("aria-label", nextThemeAction);
+          button.title = nextThemeAction;
+          button.querySelector(".theme-label").textContent = nextThemeLabel;
+        });
+        document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#090d13" : "#f3f4fa";
+        if (persist) {
+          try {
+            localStorage.setItem("neon-snake-theme", theme);
+          } catch {
+            // The selected theme remains active until the page is reloaded.
+          }
+        }
+        draw();
+      }
 
       function loadPlayers() {
         try {
@@ -52,16 +92,14 @@
               name: player.name.trim().slice(0, 20),
               best: Number.isFinite(Number(player.best)) ? Math.max(0, Number(player.best)) : 0
             }));
-            if (validPlayers.length) {
-              const uniquePlayers = [];
-              validPlayers.forEach((player) => {
-                const duplicate = uniquePlayers.find((saved) => normalizeNick(saved.name) === normalizeNick(player.name));
-                if (duplicate) duplicate.best = Math.max(duplicate.best, player.best);
-                else uniquePlayers.push(player);
-              });
-              if (uniquePlayers.length !== validPlayers.length) savePlayers(uniquePlayers);
-              return uniquePlayers;
-            }
+            const uniquePlayers = [];
+            validPlayers.forEach((player) => {
+              const duplicate = uniquePlayers.find((saved) => normalizeNick(saved.name) === normalizeNick(player.name));
+              if (duplicate) duplicate.best = Math.max(duplicate.best, player.best);
+              else uniquePlayers.push(player);
+            });
+            if (uniquePlayers.length !== validPlayers.length) savePlayers(uniquePlayers);
+            return uniquePlayers;
           }
         } catch {
           // Invalid or unavailable storage falls back to a fresh local profile.
@@ -166,8 +204,8 @@
         const existing = players.find((player) => normalizeNick(player.name) === normalizeNick(name));
         if (existing) {
           feedback.textContent = isLogin
-            ? `Registered nick: ${existing.name}. Press Enter to sign in.`
-            : `This nick is already in use by ${existing.name}. Switch to it or choose another.`;
+            ? `Saved score found for ${existing.name}. Submit to load it.`
+            : `A score is already saved under ${existing.name}. Choose it from the list to load that score.`;
           feedback.dataset.state = "warning";
           return;
         }
@@ -192,6 +230,7 @@
         }
 
         let player = players.find((saved) => normalizeNick(saved.name) === normalizeNick(trimmedName));
+        const isSavedNick = Boolean(player);
         if (!player) {
           const id = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
             ? crypto.randomUUID()
@@ -216,16 +255,19 @@
         loginFeedback.textContent = "";
         updateCurrentPlayer();
         renderPlayers();
-        reset();
-        pauseButton.disabled = true;
-        overlay.hidden = false;
-        setStatus("ready", "Ready to play");
+        homeScreen.classList.add("is-hidden");
+        homeScreen.inert = true;
+        appContent.inert = false;
+        start();
+        setStatus("playing", isSavedNick ? "Score loaded" : "New score");
       }
 
       function renderPlayers() {
         profileList.replaceChildren();
         players.forEach((player) => {
           const item = document.createElement("li");
+          const row = document.createElement("div");
+          row.className = "profile-row";
           const button = document.createElement("button");
           button.className = "profile-option";
           button.type = "button";
@@ -254,9 +296,74 @@
           }
 
           button.addEventListener("click", () => selectPlayer(player.id));
-          item.append(button);
+          const deleteButton = document.createElement("button");
+          deleteButton.className = "profile-delete-button";
+          deleteButton.type = "button";
+          deleteButton.setAttribute("aria-label", `Eliminar nick ${player.name}`);
+          deleteButton.title = `Eliminar ${player.name} y su puntaje`;
+          deleteButton.innerHTML = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 4.5h9m-7.5 0 .5 8h5l.5-8M6 4.5V3h4v1.5m-3 2v3m2-3v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          deleteButton.addEventListener("click", () => requestDeletePlayer(player.id));
+          row.append(button, deleteButton);
+          item.append(row);
           profileList.append(item);
         });
+      }
+
+      function requestDeletePlayer(playerId) {
+        const player = players.find((saved) => saved.id === playerId);
+        if (!player) return;
+        pendingDeletionId = player.id;
+        deleteTarget.textContent = player.name;
+        deleteError.textContent = "";
+        userDialog.close();
+        deleteDialog.showModal();
+      }
+
+      function cancelDeletePlayer() {
+        pendingDeletionId = null;
+        deleteDialog.close();
+        renderPlayers();
+        userDialog.showModal();
+      }
+
+      function confirmDeletePlayer() {
+        const playerIndex = players.findIndex((player) => player.id === pendingDeletionId);
+        if (playerIndex < 0) {
+          deleteError.textContent = "No se encontró el nick. Cierra y vuelve a abrir la lista.";
+          return;
+        }
+
+        const [deletedPlayer] = players.splice(playerIndex, 1);
+        if (!savePlayers()) {
+          players.splice(playerIndex, 0, deletedPlayer);
+          deleteError.textContent = "No se pudo borrar el nick del almacenamiento de este navegador.";
+          return;
+        }
+
+        const deletedCurrentPlayer = currentPlayer && currentPlayer.id === deletedPlayer.id;
+        pendingDeletionId = null;
+        deleteDialog.close();
+
+        if (deletedCurrentPlayer) {
+          window.cancelAnimationFrame(timer);
+          timer = null;
+          currentPlayer = null;
+          best = 0;
+          score = 0;
+          scoreElement.textContent = "0";
+          bestElement.textContent = "0";
+          document.querySelector("#current-user-name").textContent = "Enter nick";
+          document.querySelector("#current-user-avatar").textContent = "?";
+          userButton.disabled = true;
+          pauseButton.disabled = true;
+          reset();
+          setStatus("ready", "Ready to play");
+          showHome();
+          return;
+        }
+
+        renderPlayers();
+        userDialog.showModal();
       }
 
       function selectPlayer(playerId) {
@@ -286,7 +393,7 @@
         startButton.querySelector("span").textContent = "Start game";
         startButton.querySelector("svg").innerHTML = '<path d="M5 3.8c0-.7.8-1.1 1.4-.7l6 4.2a.9.9 0 0 1 0 1.4l-6 4.2c-.6.4-1.4 0-1.4-.7V3.8Z"/>';
         overlay.hidden = false;
-        setStatus("ready", "Ready to play");
+        setStatus("ready", "Score loaded");
       }
 
       function createPlayer(name) {
@@ -333,6 +440,14 @@
         canvas.height = Math.round(bounds.height * ratio);
         context.setTransform(canvas.width / cols, 0, 0, canvas.height / rows, 0, 0);
         draw();
+      }
+
+      function showHome() {
+        loginDialog.close();
+        homeScreen.inert = false;
+        homeScreen.classList.remove("is-hidden");
+        appContent.inert = true;
+        playButton.focus();
       }
 
       function setStatus(next, label) {
@@ -464,11 +579,14 @@
 
       function draw() {
         if (!context || !canvas.width) return;
+        const lightTheme = document.documentElement.dataset.theme === "light";
         context.clearRect(0, 0, cols, rows);
-        context.fillStyle = "#0a1117";
+        context.fillStyle = lightTheme ? "#f3f5fc" : "#0a0e19";
         context.fillRect(0, 0, cols, rows);
 
-        context.strokeStyle = "rgba(133, 165, 173, 0.075)";
+        context.strokeStyle = lightTheme
+          ? "rgba(92, 111, 160, 0.13)"
+          : "rgba(130, 157, 208, 0.09)";
         context.lineWidth = .035;
         context.beginPath();
         for (let x = 1; x < cols; x++) {
@@ -485,18 +603,18 @@
           const cx = food.x + .5;
           const cy = food.y + .5;
           const glow = context.createRadialGradient(cx, cy, .12, cx, cy, .8);
-          glow.addColorStop(0, "rgba(197, 139, 255, .33)");
-          glow.addColorStop(1, "rgba(197, 139, 255, 0)");
+          glow.addColorStop(0, "rgba(255, 145, 75, .4)");
+          glow.addColorStop(1, "rgba(255, 145, 75, 0)");
           context.fillStyle = glow;
           context.fillRect(food.x - .3, food.y - .3, 1.6, 1.6);
-          context.fillStyle = "#d5a5ff";
-          context.shadowColor = "rgba(197, 139, 255, .8)";
+          context.fillStyle = "#ff9b50";
+          context.shadowColor = "rgba(255, 145, 75, .88)";
           context.shadowBlur = .48;
           context.beginPath();
           context.arc(cx, cy, .27, 0, Math.PI * 2);
           context.fill();
           context.shadowBlur = 0;
-          context.fillStyle = "#f4e7ff";
+          context.fillStyle = "#fff0df";
           context.beginPath();
           context.arc(cx - .07, cy - .08, .07, 0, Math.PI * 2);
           context.fill();
@@ -505,12 +623,13 @@
         if (snake) {
           snake.forEach((segment, index) => {
             const inset = index === 0 ? .08 : .12;
-            const shade = Math.max(0, 1 - index / (snake.length + 4));
-            context.fillStyle = index === 0
-              ? "#b7ffd0"
-              : `rgb(${Math.round(46 + shade * 22)}, ${Math.round(202 + shade * 48)}, ${Math.round(126 + shade * 35)})`;
-            context.shadowColor = index === 0 ? "rgba(133, 255, 184, .52)" : "transparent";
-            context.shadowBlur = index === 0 ? .42 : 0;
+            const blend = index / Math.max(1, snake.length - 1);
+            const red = Math.round(246 + (91 - 246) * blend);
+            const green = Math.round(77 + (139 - 77) * blend);
+            const blue = Math.round(191 + (255 - 191) * blend);
+            context.fillStyle = index === 0 ? "#ffc2eb" : `rgb(${red}, ${green}, ${blue})`;
+            context.shadowColor = index === 0 ? "rgba(255, 105, 207, .7)" : "transparent";
+            context.shadowBlur = index === 0 ? .48 : 0;
             roundedRect(segment.x + inset, segment.y + inset, 1 - inset * 2, 1 - inset * 2, .22);
           });
           context.shadowBlur = 0;
@@ -520,7 +639,7 @@
           const eyes = direction.x !== 0
             ? [{ x: eyeX, y: .32 }, { x: eyeX, y: .68 }]
             : [{ x: .32, y: eyeY }, { x: .68, y: eyeY }];
-          context.fillStyle = "#113322";
+          context.fillStyle = "#35153d";
           eyes.forEach((eye) => {
             context.beginPath();
             context.arc(head.x + eye.x, head.y + eye.y, .055, 0, Math.PI * 2);
@@ -573,14 +692,34 @@
         renderPlayers();
         userDialog.showModal();
       });
+      themeButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+        });
+      });
       loginNickInput.addEventListener("input", () => updateNickFeedback(loginNickInput, loginFeedback, true));
       loginForm.addEventListener("submit", (event) => {
         event.preventDefault();
         enterWithNick(loginNickInput.value);
       });
+      playButton.addEventListener("click", () => {
+        homeScreen.inert = true;
+        loginDialog.showModal();
+        loginNickInput.focus();
+      });
+      loginDialog.addEventListener("cancel", () => {
+        if (!currentPlayer) window.setTimeout(showHome, 0);
+      });
       document.querySelector("#close-user-dialog").addEventListener("click", () => userDialog.close());
       userDialog.addEventListener("click", (event) => {
         if (event.target === userDialog) userDialog.close();
+      });
+      document.querySelector("#cancel-delete").addEventListener("click", cancelDeletePlayer);
+      document.querySelector("#confirm-delete").addEventListener("click", confirmDeletePlayer);
+      deleteDialog.addEventListener("cancel", () => {
+        window.setTimeout(() => {
+          if (pendingDeletionId && !deleteDialog.open) cancelDeletePlayer();
+        }, 0);
       });
       profileForm.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -592,5 +731,10 @@
 
       reset();
       resizeCanvas();
-      loginDialog.showModal();
+      window.setTimeout(() => {
+        loadingScreen.classList.add("is-hidden");
+        homeScreen.inert = false;
+        appContent.inert = true;
+        playButton.focus();
+      }, 650);
     })();

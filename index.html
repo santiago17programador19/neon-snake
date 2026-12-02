@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main class="app">
+  <main class="app" id="app-content" inert>
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">
@@ -20,6 +20,11 @@
         <span>Neon Snake</span>
       </div>
       <div class="topbar-actions">
+        <button class="theme-button" id="app-theme-button" type="button">
+          <svg class="theme-icon icon-sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5v2M8 12.5v2M14.5 8h-2M3.5 8h-2m11.1-4.6-1.4 1.4M4.8 11.2l-1.4 1.4m9.2 0-1.4-1.4M4.8 4.8 3.4 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <svg class="theme-icon icon-moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 10.1A5.7 5.7 0 0 1 5.9 2.8a5.8 5.8 0 1 0 7.3 7.3Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          <span class="theme-label">Tema claro</span>
+        </button>
         <button class="user-button" id="user-button" type="button" aria-haspopup="dialog" disabled>
           <span class="user-avatar" id="current-user-avatar">?</span>
           <span id="current-user-name">Enter nick</span>
@@ -82,23 +87,48 @@
     <footer class="footer"><span>Easy to learn.</span> Hard to stop.</footer>
   </main>
 
+  <section class="home-screen" id="home-screen" aria-labelledby="home-title" inert>
+    <button class="theme-button home-theme-button" id="home-theme-button" type="button">
+      <svg class="theme-icon icon-sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5v2M8 12.5v2M14.5 8h-2M3.5 8h-2m11.1-4.6-1.4 1.4M4.8 11.2l-1.4 1.4m9.2 0-1.4-1.4M4.8 4.8 3.4 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg class="theme-icon icon-moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 10.1A5.7 5.7 0 0 1 5.9 2.8a5.8 5.8 0 1 0 7.3 7.3Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      <span class="theme-label">Tema claro</span>
+    </button>
+    <div class="home-content">
+      <span class="home-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M5 8h7a3 3 0 0 1 3 3v2a3 3 0 0 0 3 3h1M5 8V5m0 3v3m13 5v3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="18" cy="16" r="1.5" fill="currentColor"/>
+        </svg>
+      </span>
+      <p class="home-eyebrow">Una partida más</p>
+      <h1 id="home-title">Neon Snake</h1>
+      <p class="home-description">Atrapa el brillo, crece y supera tu propio récord.</p>
+      <button class="primary-button home-play-button" id="play-button" type="button">
+        <svg class="button-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3.8c0-.7.8-1.1 1.4-.7l6 4.2a.9.9 0 0 1 0 1.4l-6 4.2c-.6.4-1.4 0-1.4-.7V3.8Z"/></svg>
+        <span>Jugar</span>
+      </button>
+      <p class="home-hint"><kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> para moverte</p>
+      <p class="home-note">Ingresa un nick para cargar el puntaje guardado en este navegador.</p>
+    </div>
+  </section>
+
   <dialog class="user-dialog" id="login-dialog" aria-labelledby="login-dialog-title">
     <div class="user-dialog-inner">
       <div class="dialog-heading">
         <div>
-          <h2 id="login-dialog-title">Enter your nick</h2>
-          <p>Sign in with a saved nick or create a new one to play.</p>
+          <h2 id="login-dialog-title">Load your score</h2>
+          <p>Enter a nick to load its saved score, or use a new nick to start fresh.</p>
         </div>
       </div>
       <form class="profile-form" id="login-form">
-        <label for="login-nick">Your nick</label>
+        <label for="login-nick">Nick</label>
         <div class="profile-form-row">
           <input id="login-nick" name="login-nick" type="text" minlength="3" maxlength="20" autocomplete="nickname" placeholder="3–20 characters" aria-describedby="login-feedback" required autofocus>
-          <button class="primary-button" type="submit">Enter</button>
+          <button class="primary-button" type="submit">Load score</button>
         </div>
         <p class="profile-error" id="login-feedback" aria-live="polite"></p>
       </form>
-      <p class="storage-note">Nicks and scores are saved only in this browser. There is no database or password; anyone using this device can enter a saved nick.</p>
+      <p class="storage-note">Nicks are only labels for local scores, not accounts. Scores are saved in this browser and are not shared across devices.</p>
     </div>
   </dialog>
 
@@ -106,23 +136,54 @@
     <div class="user-dialog-inner">
       <div class="dialog-heading">
         <div>
-          <h2 id="user-dialog-title">Switch nick</h2>
-          <p>Each nick keeps its own personal best.</p>
+          <h2 id="user-dialog-title">Load another score</h2>
+          <p>Choose a saved nick or start a new score.</p>
         </div>
         <button class="dialog-close" id="close-user-dialog" type="button" aria-label="Close">×</button>
       </div>
-      <ul class="profile-list" id="profile-list" aria-label="Saved nicknames"></ul>
+      <ul class="profile-list" id="profile-list" aria-label="Saved nicks and scores"></ul>
       <form class="profile-form" id="profile-form">
-        <label for="profile-name">Create a new nick</label>
+        <label for="profile-name">Start with a new nick</label>
         <div class="profile-form-row">
           <input id="profile-name" name="profile-name" type="text" minlength="3" maxlength="20" autocomplete="off" placeholder="3–20 characters" required>
-          <button class="primary-button" type="submit">Add nick</button>
+          <button class="primary-button" type="submit">Use nick</button>
         </div>
         <p class="profile-error" id="profile-error" aria-live="polite"></p>
       </form>
-      <p class="storage-note">Nicks and scores are local to this browser, not online accounts.</p>
+      <p class="storage-note">Nicks only identify local scores. Anyone on this browser can load a saved score.</p>
     </div>
   </dialog>
+
+  <dialog class="user-dialog delete-dialog" id="delete-dialog" aria-labelledby="delete-dialog-title">
+    <div class="user-dialog-inner">
+      <div class="dialog-heading">
+        <div>
+          <h2 id="delete-dialog-title">¿Eliminar este nick?</h2>
+          <p id="delete-dialog-copy">Se borrará el nick y su puntaje guardado de este navegador.</p>
+        </div>
+      </div>
+      <p class="delete-target" id="delete-target"></p>
+      <p class="profile-error" id="delete-error" aria-live="polite"></p>
+      <div class="delete-actions">
+        <button class="secondary-button" id="cancel-delete" type="button">Cancelar</button>
+        <button class="danger-button" id="confirm-delete" type="button">Eliminar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="loading-screen" id="loading-screen" role="status" aria-live="polite">
+    <div class="loading-content">
+      <span class="loading-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M5 8h7a3 3 0 0 1 3 3v2a3 3 0 0 0 3 3h1M5 8V5m0 3v3m13 5v3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="18" cy="16" r="1.5" fill="currentColor"/>
+        </svg>
+      </span>
+      <p class="loading-title">Neon Snake</p>
+      <span class="loading-spinner" aria-hidden="true"></span>
+      <p class="loading-copy">Loading your scores…</p>
+    </div>
+  </div>
 
   <script src="script.js"></script>
 </body>
